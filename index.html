@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Профилактика ИСМП — тест (iPhone: офлайн + На Домой)</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#4f46e5">
+<style>
+  html,body{margin:0;padding:0;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial,'Noto Sans',sans-serif;color:#0f172a}
+  .wrap{max-width:980px;margin:20px auto;padding:12px}
+  .card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 6px 20px rgba(15,23,42,.06);border:1px solid #e5e7eb}
+  h1{margin:0 0 8px;font-size:22px}
+  .sub{color:#6b7280;margin:0 0 12px;font-size:14px}
+  .progress{height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden;margin:10px 0 4px}
+  .progress>span{display:block;height:100%;background:linear-gradient(90deg,#4f46e5,#22c55e);width:0%}
+  .progress-label{font-size:12px;color:#6b7280}
+  .q{margin:14px 0;padding:12px;border:1px solid #e5e7eb;border-radius:12px;background:#fff}
+  .q h3{margin:0 0 8px;font-size:16px;line-height:1.3}
+  .opts{display:block}
+  .opt{background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:8px;margin:6px 0;display:flex;align-items:center}
+  .opt input{margin-right:8px}
+  .status{margin-top:6px;font-size:13px}
+  .ok{color:#16a34a}
+  .bad{color:#dc2626}
+  .grid{display:block}
+  .row{display:flex;align-items:center;gap:8px;margin:8px 0}
+  .row label{flex:1}
+  select,input[type="text"]{padding:10px;border:1px solid #e5e7eb;border-radius:8px;width:100%;font-size:14px;box-sizing:border-box;background:#fff}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  button{background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:10px 12px;font-weight:600}
+  button.secondary{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+  .note{color:#6b7280;font-size:12px;margin-top:8px}
+  .hint{margin-top:6px;font-size:13px;color:#7c3aed;display:none}
+  .hint-btn{background:#fff;color:#4f46e5;border:1px solid #c7d2fe}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Профилактика ИСМП — тест</h1>
+    <p class="sub">20 вопросов · мгновенная проверка · офлайн‑режим · можно «На экран Домой»</p>
+    <div class="progress"><span id="bar"></span></div>
+    <div class="progress-label"><span id="done">0</span>/20 отвечено · Баллы: <strong id="score">0</strong></div>
+  </div>
+
+  <div id="quiz"></div>
+
+  <div class="controls">
+    <button id="resetBtn" class="secondary">Сбросить ответы</button>
+    <button id="checkAllBtn">Проверить все</button>
+  </div>
+  <p class="note">Подсказки открываются кнопкой «Подсказка». Для множественного выбора засчитывается только точный набор.</p>
+</div>
+
+<script>
+// PWA регистрация
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('./sw.js'); }
+
+(function(){
+  // === ДАННЫЕ (те же, что в последней версии) ===
+  var data = [
+    {id:1,type:'mc',title:'Что такое артифициальный механизм заражения?',
+     options:['Естественный механизм передачи, необходимый для сохранения вида','Искусственный механизм заражения при медицинских/немедицинских вмешательствах','Воздушно-капельная передача в быту','Вертикальная передача от матери к ребёнку'],
+     correct:1, points:1},
+    {id:2,type:'mc',title:'Какой путь является наиболее опасным в стационарах среди путей артифициального механизма?',
+     options:['Ингаляционный','Контактный','Энтеральный','Парентеральный'],
+     correct:3, points:1},
+    {id:3,type:'grid',title:'Соотнесите путь реализации артифициального механизма и пример вмешательства.',
+     rows:['Ингаляционный','Энтеральный','Парентеральный','Контактный'],
+     cols:['ИВЛ/интубация','Энтеральное питание, ФГДС','Инъекции, катетеризация, трансфузии','Неинвазивные манипуляции, осмотры'],
+     correct:{'Ингаляционный':'ИВЛ/интубация','Энтеральный':'Энтеральное питание, ФГДС','Парентеральный':'Инъекции, катетеризация, трансфузии','Контактный':'Неинвазивные манипуляции, осмотры'},
+     points:4},
+    {id:4,type:'ms',title:'Какие инфекции особенно возможны при нарушениях стерилизации/одноразовых ИМН при инъекциях? Отметьте все подходящие.',
+     options:['Вирусные гепатиты B, C, D','ВИЧ-инфекция','Цитомегаловирусная инфекция','Стафилококковые/стрептококковые инфекции','Малярия при уколе иглой'],
+     correctSet:[0,1,2,3], points:2, hint:'Вспомните примеры из списка при инъекционном пути'},
+    {id:5,type:'mc',title:'SARS‑CoV‑2 полностью инактивируется при 70 °C в течение…',
+     options:['45 минут','5 минут','1 часа','24 часов'], correct:1, points:1},
+    {id:6,type:'mc',title:'Инкубационный период новой коронавирусной инфекции составляет…',
+     options:['1–2 суток (всегда)','2–14 суток (в среднем 4–6 дней)','14–28 суток','Точно 10 дней'], correct:1, points:1},
+    {id:7,type:'ms',title:'Что входит в комплекс профилактических мероприятий в МО при COVID‑19? Отметьте все подходящие.',
+     options:['Изоляция и разобщение потоков пациентов','Текущая/заключительная дезинфекция','Использование СИЗ персоналом','Отмена гигиены рук для экономии времени'],
+     correctSet:[0,1,2], points:2, hint:'Смотрите раздел о профилактических мероприятиях'},
+    {id:8,type:'mc',title:'Мытьё рук и спиртовая антисептика по СанПиН…',
+     options:['Идентичны по технике выполнения','Равнозначны по статусу, но это две разные техники','Ни одна не рекомендована','Антисептика заменяет мытьё в любом случае'],
+     correct:1, points:1},
+    {id:9,type:'ms',title:'Выберите верные утверждения о гигиене рук у медперсонала.',
+     options:['Коротко стричь ногти, не носить кольца и браслеты','Мыть руки горячей водой для лучшего эффекта','После мытья вытирать одноразовым полотенцем','Надевать перчатки сразу на влажные руки'],
+     correctSet:[0,2], points:2, hint:'Подумайте о риске микротрещин и дерматитов'},
+    {id:10,type:'ms',title:'Что относится к обязательным СИЗ при работе с пациентами с COVID‑19?',
+     options:['Шапочка, халат (противочумный/хирургический)','Респиратор (уровня N95/FFP2+)','Перчатки','Очки/щиток','Влагонепроницаемый фартук при необходимости'],
+     correctSet:[0,1,2,3,4], points:2},
+    {id:11,type:'grid',title:'Определите, какие жидкости обычно рассматриваются как потенциально опасные (при наличии контакта). Соотнесите пару.',
+     rows:['Кровь','Сперма','Грудное молоко','Слёзная/слюна/пот (без крови)'],
+     cols:['Опасная','Опасная','Опасная','Обычно неопасная без примеси крови'],
+     correct:{'Кровь':'Опасная','Сперма':'Опасная','Грудное молоко':'Опасная','Слёзная/слюна/пот (без крови)':'Обычно неопасная без примеси крови'},
+     points:3},
+    {id:12,type:'mc',title:'Риск инфицирования ВИЧ при уколе контаминированным инструментом составляет ориентировочно…',
+     options:['~0,33%','~3%','~0,09%','~10%'], correct:0, points:1},
+    {id:13,type:'mc',title:'Полная инактивация вируса гепатита C наступает при 100 °C через…',
+     options:['30 минут','2 минуты','10 минут','60 минут'], correct:1, points:1},
+    {id:14,type:'mc',title:'Специфическая профилактика по вирусным гепатитам среди медперсонала включает…',
+     options:['Плановую/экстренную вакцинацию против гепатита B','Рутинную вакцинацию против гепатита C','Только сыворотки после контакта','Ничего из указанного'], correct:0, points:1},
+    {id:15,type:'short',title:'Для контроля скрытых следов крови после ПСО проводят ________ пробу.',
+     answers:['азопирамовую','азопирамовая проба'], points:1, hint:'Название на «азо…»'},
+    {id:16,type:'ms',title:'Выберите, что запрещено в отношении медицинских перчаток.',
+     options:['Повторное использование','Обработка спиртосодержащими антисептиками перед работой','Автоклавирование для стерилизации','Надевание новой пары на влажные руки'],
+     correctSet:[0,1,2,3], points:2},
+    {id:17,type:'ms',title:'Какие действия соответствуют безопасной работе с иглами/острыми предметами?',
+     options:['Не надевать колпачок на использованную иглу','Собирать упавшие иглы магнитом','Использовать непрокалываемые контейнеры с иглосъёмником','Передавать иглу напрямую из рук в руки'],
+     correctSet:[0,1,2], points:2, hint:'Вспомните про «безопасную зону» и контейнеры'},
+    {id:18,type:'ms',title:'Что верно для транспортировки биоматериала?',
+     options:['Использовать промаркированные контейнеры/боксы','Кладывать бланки направлений вместе с пробами в одну ёмкость','Применять адсорбирующий материал на дно контейнера','Дезинфицировать поверхности контейнеров после доставки'],
+     correctSet:[0,2,3], points:2},
+    {id:19,type:'ms',title:'Отметьте верные утверждения о постконтактной профилактике ВИЧ.',
+     options:['Оптимально начать в первые 2 часа','Допустимый крайний срок начала — до 72 часов','Назначают при источнике ВИЧ+, неизвестном или относящемся к группам риска','Начинают только после 7 суток наблюдения'],
+     correctSet:[0,1,2], points:3},
+    {id:20,type:'ms',title:'На дату 05.10.2025 выберите ситуации, когда ПЭП ВИЧ ЕЩЁ имеет смысл начинать.',
+     options:['Укол иглой от 04.10.2025 22:00','Контакт с кровью на слизистую 01.10.2025 08:00','Порез скальпелем 02.10.2025 10:00','Укол полой иглой 30.09.2025 23:00'],
+     correctSet:[0,2], points:3, hint:'Считайте 72 часа от контакта'}
+  ];
+
+  var quizEl = document.getElementById('quiz');
+  var bar = document.getElementById('bar');
+  var doneEl = document.getElementById('done');
+  var scoreEl = document.getElementById('score');
+  var state = {};
+
+  function norm(s){ return (s||'').toString().replace(/^\s+|\s+$/g,'').toLowerCase().replace(/\s+/g,' '); }
+
+  function render(){
+    quizEl.innerHTML = '';
+    for(var idx=0; idx<data.length; idx++){
+      var q = data[idx];
+      var box = document.createElement('div'); box.className='q';
+      var h = document.createElement('h3'); h.textContent = q.id + '. ' + q.title; box.appendChild(h);
+      var status = document.createElement('div'); status.className='status'; box.appendChild(status);
+
+      if(q.type==='mc'){
+        var opts = document.createElement('div'); opts.className='opts';
+        for(var i=0;i<q.options.length;i++){
+          (function(i){
+            var lbl = document.createElement('label'); lbl.className='opt';
+            var input = document.createElement('input'); input.type='radio'; input.name='q'+q.id; input.value=i;
+            input.addEventListener('change', function(){
+              var correct = (i===q.correct);
+              state[q.id] = {answered:true, correct:correct, earned: correct ? q.points : 0};
+              status.textContent = correct ? 'Верно ✅' : 'Неверно ❌';
+              status.className = 'status ' + (correct ? 'ok' : 'bad');
+              updateTotals();
+            });
+            var span = document.createElement('span'); span.textContent = q.options[i];
+            lbl.appendChild(input); lbl.appendChild(span); opts.appendChild(lbl);
+          })(i);
+        }
+        box.appendChild(opts);
+      }
+
+      if(q.type==='ms'){
+        var opts2 = document.createElement('div'); opts2.className='opts';
+        var selected = {};
+        for(var j=0;j<q.options.length;j++){
+          (function(j){
+            var lbl2 = document.createElement('label'); lbl2.className='opt';
+            var input2 = document.createElement('input'); input2.type='checkbox'; input2.value=j;
+            input2.addEventListener('change', function(){
+              if(input2.checked) selected[j]=true; else delete selected[j];
+              var isAnswered = Object.keys(selected).length>0;
+              var isCorrect = isAnswered && Object.keys(selected).length===data[idx].correctSet.length;
+              if(isCorrect){
+                for(var k=0;k<data[idx].correctSet.length;k++){
+                  if(!selected.hasOwnProperty(data[idx].correctSet[k])){ isCorrect=false; break; }
+                }
+              }
+              state[q.id] = {answered:isAnswered, correct:isCorrect, earned: isCorrect ? q.points : 0};
+              status.textContent = isCorrect ? 'Набор выбран верно ✅' : 'Неверный набор вариантов ❌';
+              status.className = 'status ' + (isCorrect ? 'ok' : 'bad');
+              updateTotals();
+            });
+            var span2 = document.createElement('span'); span2.textContent = q.options[j];
+            lbl2.appendChild(input2); lbl2.appendChild(span2); opts2.appendChild(lbl2);
+          })(j);
+        }
+        box.appendChild(opts2);
+        var hb = document.createElement('button'); hb.textContent='Подсказка'; hb.type='button'; hb.className='hint-btn';
+        var hd = document.createElement('div'); hd.className='hint'; hd.textContent='Намёк: ' + (q.hint || '');
+        hb.addEventListener('click', function(){ hd.style.display = (hd.style.display==='block'?'none':'block'); });
+        box.appendChild(hb); box.appendChild(hd);
+      }
+
+      if(q.type==='short'){
+        var inp = document.createElement('input'); inp.type='text'; inp.placeholder='Введите ответ';
+        var hb2 = document.createElement('button'); hb2.textContent='Подсказка'; hb2.type='button'; hb2.className='hint-btn';
+        var hd2 = document.createElement('div'); hd2.className='hint'; hd2.textContent='Намёк: ' + (q.hint || '');
+        hb2.addEventListener('click', function(){ hd2.style.display = (hd2.style.display==='block'?'none':'block'); });
+        inp.addEventListener('input', function(){
+          var v = norm(inp.value);
+          var ok = false;
+          for(var a=0;a<q.answers.length;a++){ if(norm(q.answers[a])===v){ ok=true; break; } }
+          if(v.length===0){ status.textContent=''; status.className='status'; state[q.id]={answered:false, correct:false, earned:0}; }
+          else{
+            state[q.id]={answered:true, correct:ok, earned: ok ? q.points : 0};
+            status.textContent = ok ? 'Верно ✅' : 'Неверно ❌';
+            status.className = 'status ' + (ok ? 'ok' : 'bad');
+          }
+          updateTotals();
+        });
+        box.appendChild(inp); box.appendChild(hb2); box.appendChild(hd2);
+      }
+
+      if(q.type==='grid'){
+        var grid = document.createElement('div'); grid.className='grid';
+        var rowsCorrect = {};
+        for(var r=0;r<q.rows.length;r++){ rowsCorrect[q.rows[r]] = null; }
+        for(var r2=0;r2<q.rows.length;r2++){
+          (function(row){
+            var rowEl = document.createElement('div'); rowEl.className='row';
+            var left = document.createElement('label'); left.textContent = row;
+            var sel = document.createElement('select');
+            var first = document.createElement('option'); first.value=''; first.text='— выберите —'; sel.appendChild(first);
+            for(var c=0;c<q.cols.length;c++){
+              var opt = document.createElement('option'); opt.value=q.cols[c]; opt.text=q.cols[c]; sel.appendChild(opt);
+            }
+            sel.addEventListener('change', function(){
+              rowsCorrect[row] = (sel.value === q.correct[row]);
+              var allSelected = true; var okAll = true;
+              for(var key in rowsCorrect){
+                if(rowsCorrect[key]===null){ allSelected=false; }
+                if(rowsCorrect[key]!==true){ okAll=false; }
+              }
+              state[q.id] = {answered:allSelected, correct:okAll, earned: okAll ? (q.points||3) : 0};
+              status.textContent = okAll ? 'Все соответствия верны ✅' : 'Проверьте соответствия ❌';
+              status.className = 'status ' + (okAll ? 'ok' : 'bad');
+              updateTotals();
+            });
+            rowEl.appendChild(left); rowEl.appendChild(sel); grid.appendChild(rowEl);
+          })(q.rows[r2]);
+        }
+        box.appendChild(grid);
+      }
+
+      quizEl.appendChild(box);
+    }
+  }
+
+  function updateTotals(){
+    var done=0, score=0;
+    for(var i=0;i<data.length;i++){
+      var st = state[data[i].id];
+      if(st && st.answered){ done++; }
+      if(st){ score += (st.earned||0); }
+    }
+    doneEl.textContent = done;
+    scoreEl.textContent = score;
+    var pct = Math.max(0, Math.min(100, Math.round(done / data.length * 100)));
+    bar.style.width = pct + '%';
+    try { localStorage.setItem('quiz-progress', JSON.stringify({state:state, done:done, score:score})); } catch(e){}
+  }
+
+  function restore(){
+    try {
+      var saved = JSON.parse(localStorage.getItem('quiz-progress') || 'null');
+      if(!saved || !saved.state) return;
+      state = saved.state;
+    } catch(e){}
+  }
+
+  function resetAll(){
+    state = {};
+    render();
+    updateTotals();
+    window.scrollTo(0,0);
+  }
+
+  function checkAll(){
+    var cards = document.querySelectorAll('.q');
+    for(var i=0;i<cards.length;i++){
+      var q = data[i];
+      var status = cards[i].querySelector('.status');
+      if(q.type==='short'){
+        var inp = cards[i].querySelector('input[type="text"]');
+        var v = (inp && inp.value) ? inp.value.replace(/^\s+|\s+$/g,'') : '';
+        if(v.length===0){ status.textContent='Ответ не введён'; status.className='status bad'; }
+      }
+    }
+  }
+
+  document.getElementById('resetBtn').addEventListener('click', resetAll);
+  document.getElementById('checkAllBtn').addEventListener('click', checkAll);
+
+  restore();
+  render();
+  updateTotals();
+})();</script>
+</body>
+</html>
